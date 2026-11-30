@@ -387,7 +387,7 @@
     margin-left: auto
 }
 
-.tc-phone-api__offer {
+.tc-phone-api a.tc-phone-api__offer {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -403,7 +403,7 @@
     font-weight: 800
 }
 
-.tc-phone-api__offer:hover {
+.tc-phone-api a.tc-phone-api__offer:hover {
     background: #063d40;
     color: #fff
 }
