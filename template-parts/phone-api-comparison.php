@@ -134,6 +134,11 @@ if ( $provider_filter ) {
 if ( $is_sim && ! empty( $args['product_ids'] ) ) {
 	$params['products'] = array_values( array_map( 'absint', $args['product_ids'] ) );
 }
+if ( $is_sim && ! empty( $args['no_activation_fee'] ) ) {
+	// Documented API filter: later reimbursements do not qualify as fee-free.
+	$params['is_no_activation_fee'] = 1;
+	$params['subid'] = 'trilacheck-ohne-anschlussgebuehr';
+}
 // The upstream silently ignores unknown filter values. Never show unrelated
 // phones as if they matched a removed or mistyped model deep link.
 $offers = isset( $master ) && is_wp_error( $master ) ? $master : ( $unknown_brand || $unknown_model || array() === $topic_ids || ( $provider_filter && empty( $provider_ids ) ) ? array() : trilacheck_tariffuxx_request( 'get-offers-by-params', $params ) );
@@ -178,6 +183,8 @@ if ( $is_sim ) {
 		<a href="<?php echo esc_url( home_url( '/handy-mit-vertrag/' ) ); ?>#tarifvergleich" <?php if ( ! $is_sim ) : ?>class="is-current" aria-current="page"<?php endif; ?>><?php echo trilacheck_tariffuxx_icon( 'phone' ); ?> Handy mit Vertrag</a>
 		<a href="<?php echo esc_url( home_url( '/mobilfunk/' ) ); ?>#tarifvergleich" <?php if ( $is_sim ) : ?>class="is-current" aria-current="page"<?php endif; ?>><?php echo trilacheck_tariffuxx_icon( 'sim' ); ?> Nur SIM</a>
 	</nav>
+	<?php elseif ( ! empty( $args['no_activation_fee'] ) ) : ?>
+	<p class="tc-phone-api__source">Handytarife mit 0 € Anschlussgebühr laut API-Filter. Eine erst später erstattete Anschlussgebühr zählt nicht dazu. Weitere Einmalkosten, etwa Versandkosten, können anfallen und stehen in den Tarifdetails.</p>
 	<?php else : ?>
 	<p class="tc-phone-api__source">Aktuelle Mobilfunk-Aktionen: Nicht jedes hier gelistete Aktionsangebot ist ausdrücklich ein Black-Friday- oder Black-Week-Angebot. Beachte den Aktionshinweis und die Bedingungen des jeweiligen Anbieters.</p>
 	<?php endif; ?>
@@ -185,7 +192,11 @@ if ( $is_sim ) {
 		<div class="tc-phone-api__unavailable" role="status"><h2><?php echo $is_sim ? 'Handytarife vergleichen' : 'Handys mit Vertrag vergleichen'; ?></h2><p>Unser eigener Vergleich ist vorübergehend nicht erreichbar. Der bisherige Vergleich steht dir weiterhin zur Verfügung.</p>
 		<?php if ( current_user_can( 'manage_options' ) ) : ?><p><a href="<?php echo esc_url( admin_url( 'options-reading.php' ) ); ?>">API-Einstellungen prüfen</a> · <?php echo 'tx_config' === $offers->get_error_code() ? 'API-Schlüssel fehlt auf diesem Server.' : 'Die API-Anfrage konnte nicht abgeschlossen werden.'; ?></p><?php endif; ?>
 		</div>
+		<?php if ( ! empty( $args['no_activation_fee'] ) ) : ?>
+		<p>Die gefilterten Angebote sind momentan nicht erreichbar. Bitte versuche es später erneut.</p>
+		<?php else : ?>
 		<?php if ( $is_sim ) { wp_enqueue_script( 'trilacheck-mobile-comparison-fallback', 'https://files.check24.net/widgets/auto/262971/c24pp-mobileservice-iframe/sim-only-iframe.js', array(), null, true ); get_template_part( 'template-parts/direct-comparison', null, array( 'type' => 'mobile' ) ); } else { echo do_shortcode( '[trilacheck_phone_contract]' ); } ?>
+		<?php endif; ?>
 	<?php else : ?>
 		<div class="tc-phone-api__layout">
 			<div class="tc-phone-api__mobile-controls"><button type="button" class="tc-phone-api__filter-toggle" aria-expanded="true" aria-controls="tc-phone-filters"><?php echo trilacheck_tariffuxx_icon( 'filter' ); ?> Filter <?php echo trilacheck_tariffuxx_icon( 'chevron' ); ?></button><button type="button" class="tc-phone-api__sort-toggle"><?php echo trilacheck_tariffuxx_icon( 'sort' ); ?> Sortieren</button></div>
