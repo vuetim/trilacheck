@@ -25,6 +25,7 @@ get_header();
 	</header>
 	<div class="tc-container tc-contract-widget" id="tarifvergleich"><?php
 	if ( trilacheck_tariffuxx_enabled() ) {
+		get_template_part( 'template-parts/comparison-shortcuts' );
 		get_template_part( 'template-parts/phone-api-comparison' );
 	} else {
 		echo do_shortcode( '[trilacheck_phone_contract]' );

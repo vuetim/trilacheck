@@ -33,6 +33,7 @@ get_header();
 	</header>
 
 	<div class="tc-container tc-mobile-widget" id="tarifvergleich">
+		<?php if ( $tc_sim_api ) { get_template_part( 'template-parts/comparison-shortcuts', null, array( 'mode' => 'sim' ) ); } ?>
 		<?php if ( $tc_sim_api ) { get_template_part( 'template-parts/phone-api-comparison', null, array( 'mode' => 'sim', 'preset' => 'mobilfunk' ) ); } else { get_template_part( 'template-parts/direct-comparison', null, array( 'type' => 'mobile' ) ); } ?>
 	</div>
 
