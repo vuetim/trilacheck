@@ -23,8 +23,8 @@ $tc_shortcuts = $tc_shortcuts_sim
 	<?php foreach ( $tc_shortcuts as $tc_shortcut ) : ?>
 		<a href="<?php echo esc_url( $tc_shortcut[3] ); ?>">
 			<strong><?php echo esc_html( $tc_shortcut[0] ); ?></strong>
-			<span><?php echo esc_html( $tc_shortcut[1] ); ?></span>
-			<span class="tc-comparison-shortcuts__link">Vergleichen <span class="screen-reader-text"><?php echo esc_html( $tc_shortcut[0] ); ?></span><span aria-hidden="true">→</span></span>
+			<span class="tc-comparison-shortcuts__text"><?php echo esc_html( $tc_shortcut[2] ); ?> · <?php echo esc_html( $tc_shortcut[1] ); ?></span>
+			<span class="tc-comparison-shortcuts__arrow" aria-hidden="true">→</span>
 		</a>
 	<?php endforeach; ?>
 </nav>
