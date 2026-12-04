@@ -59,6 +59,9 @@ function trilacheck_mobile_deals_shortcode( $attributes = array() ) {
 	ob_start();
 	echo '<div id="tarifvergleich" class="tc-mobile-deals">';
 	$settings = array( 'mode' => 'sim', 'preset' => 'deals', 'special_offers' => true );
+	if ( is_array( $attributes ) && 'monatlich-kuendbar' === ( $attributes['angebot'] ?? '' ) ) {
+		$settings = array( 'mode' => 'sim', 'preset' => 'editorial', 'article_offers' => true, 'short_term' => true );
+	}
 	if ( is_array( $attributes ) && 'ohne-anschlussgebuehr' === ( $attributes['angebot'] ?? '' ) ) {
 		$settings = array( 'mode' => 'sim', 'preset' => 'editorial', 'article_offers' => true, 'no_activation_fee' => true, 'subid' => 'trilacheck-ohne-anschlussgebuehr' );
 	}

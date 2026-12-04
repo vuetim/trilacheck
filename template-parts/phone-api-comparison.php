@@ -99,6 +99,15 @@ if ( $five_g ) {
 }
 $payment = $is_sim ? $read( 'tarifart' ) : '';
 if ( in_array( $payment, array( 'postpaid', 'prepaid' ), true ) ) { $params['payment'] = $payment; }
+if ( $is_sim && ! empty( $args['short_term'] ) ) {
+	// Keep this article scoped on submission, reset and pagination as well.
+	$duration = '30';
+	$duration_choices = array( '30' => 'Max. 1 Monat' );
+	$payment = 'postpaid';
+	$params['contract_period'] = 30;
+	$params['payment'] = 'postpaid';
+	$params['subid'] = 'trilacheck-monatlich-kuendbar';
+}
 $audience = $is_sim && 'young' === $read( 'zielgruppe' ) ? 'young' : '';
 $topic_ids = null;
 if ( $is_sim && ( 'unlimited' === $data || $audience ) ) {
@@ -176,6 +185,9 @@ if ( $is_sim ) {
  $fields['zielgruppe'] = array( 'label' => 'Zielgruppe', 'all' => 'Alle', 'choices' => array( 'young' => 'Young-Tarife' ), 'value' => $audience );
  $fields['tarifart'] = array( 'label' => 'Tarifart', 'all' => 'Vertrag und Prepaid', 'choices' => array( 'postpaid' => 'Vertrag', 'prepaid' => 'Prepaid' ), 'value' => $payment );
 }
+if ( $is_sim && ! empty( $args['short_term'] ) ) {
+	unset( $fields['laufzeit'], $fields['tarifart'] );
+}
 ?>
 <section class="tc-phone-api" data-api-state="<?php echo is_wp_error( $offers ) ? 'error' : 'ready'; ?>" aria-label="<?php echo $is_sim ? 'SIM-only-Tarife vergleichen' : 'Handys mit Vertrag vergleichen'; ?>">
 	<?php if ( empty( $args['special_offers'] ) && empty( $args['article_offers'] ) ) : ?>
@@ -183,6 +195,8 @@ if ( $is_sim ) {
 		<a href="<?php echo esc_url( home_url( '/handy-mit-vertrag/' ) ); ?>#tarifvergleich" <?php if ( ! $is_sim ) : ?>class="is-current" aria-current="page"<?php endif; ?>><?php echo trilacheck_tariffuxx_icon( 'phone' ); ?> Handy mit Vertrag</a>
 		<a href="<?php echo esc_url( home_url( '/mobilfunk/' ) ); ?>#tarifvergleich" <?php if ( $is_sim ) : ?>class="is-current" aria-current="page"<?php endif; ?>><?php echo trilacheck_tariffuxx_icon( 'sim' ); ?> Nur SIM</a>
 	</nav>
+	<?php elseif ( ! empty( $args['short_term'] ) ) : ?>
+	<p class="tc-phone-api__source">SIM-only-Verträge mit maximal einem Monat Mindestlaufzeit laut API-Filter. Prüfe zusätzlich die Kündigungsfrist in den Tarifdetails. Der Durchschnitt über 24 Monate dient dem Preisvergleich und bedeutet keine Bindung für 24 Monate.</p>
 	<?php elseif ( ! empty( $args['no_activation_fee'] ) ) : ?>
 	<p class="tc-phone-api__source">Handytarife mit 0 € Anschlussgebühr laut API-Filter. Eine erst später erstattete Anschlussgebühr zählt nicht dazu. Weitere Einmalkosten, etwa Versandkosten, können anfallen und stehen in den Tarifdetails.</p>
 	<?php else : ?>
@@ -192,7 +206,7 @@ if ( $is_sim ) {
 		<div class="tc-phone-api__unavailable" role="status"><h2><?php echo $is_sim ? 'Handytarife vergleichen' : 'Handys mit Vertrag vergleichen'; ?></h2><p>Unser eigener Vergleich ist vorübergehend nicht erreichbar. Der bisherige Vergleich steht dir weiterhin zur Verfügung.</p>
 		<?php if ( current_user_can( 'manage_options' ) ) : ?><p><a href="<?php echo esc_url( admin_url( 'options-reading.php' ) ); ?>">API-Einstellungen prüfen</a> · <?php echo 'tx_config' === $offers->get_error_code() ? 'API-Schlüssel fehlt auf diesem Server.' : 'Die API-Anfrage konnte nicht abgeschlossen werden.'; ?></p><?php endif; ?>
 		</div>
-		<?php if ( ! empty( $args['no_activation_fee'] ) ) : ?>
+		<?php if ( ! empty( $args['no_activation_fee'] ) || ! empty( $args['short_term'] ) ) : ?>
 		<p>Die gefilterten Angebote sind momentan nicht erreichbar. Bitte versuche es später erneut.</p>
 		<?php else : ?>
 		<?php if ( $is_sim ) { wp_enqueue_script( 'trilacheck-mobile-comparison-fallback', 'https://files.check24.net/widgets/auto/262971/c24pp-mobileservice-iframe/sim-only-iframe.js', array(), null, true ); get_template_part( 'template-parts/direct-comparison', null, array( 'type' => 'mobile' ) ); } else { echo do_shortcode( '[trilacheck_phone_contract]' ); } ?>

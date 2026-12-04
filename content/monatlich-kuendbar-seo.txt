@@ -1,0 +1,28 @@
+Bestehenden Beitrag bearbeiten, keine neue Seite anlegen:
+https://trilacheck.de/handytarif-monatlich-kuendbar-oder-24-monate/
+
+Titel / H1 beibehalten:
+Handytarif monatlich kündbar oder 24 Monate: Was lohnt sich?
+
+SEO-Titel:
+Handytarif monatlich kündbar oder 24 Monate? | TrilaCheck
+
+Meta-Description:
+Monatlich kündbar oder 24 Monate? Vergleiche Laufzeit, Grundgebühr und Einmalkosten. Finde passende SIM-only-Angebote und prüfe die Tarifdetails.
+
+Fokus-Keyphrase:
+Handytarif monatlich kündbar oder 24 Monate
+
+Excerpt:
+Kurze Bindung oder Vertrag über 24 Monate? Vergleiche laufende Kosten, Anschlussgebühren und Bonusbedingungen – mit passenden Flex-Angeboten im Rechner.
+
+Kategorie: bestehende Kategorie Internet & Mobilfunk beibehalten.
+Slug und Canonical unverändert lassen. Keine zusätzliche Schema-Ausgabe.
+
+Einbau nach Theme-Deploy:
+Im bestehenden Beitrag den Abschnitt ab <h2 id="angebote"> bis unmittelbar vor <h2 id="entscheidung"> ersetzen. Den bisherigen Advanced-Shortcode in diesem Abschnitt entfernen: Pro Beitrag wird nur ein Rechner ausgegeben.
+Die Datei monatlich-kuendbar-angebote.html enthält Gutenberg-Blöcke für den Code-Editor. Alternativ HTML vor/nach dem Shortcode in Custom-HTML-Blöcke und die Shortcode-Zeile in einen separaten Shortcode-Block setzen.
+Alle übrigen Abschnitte, H1, URL und internen Links unverändert lassen. Bestehenden Beitrag aktualisieren.
+
+Keine festen Angebotspreise, keine neue URL, keine automatisch veröffentlichte Seite.
+Die Tarifpreise kommen über den bestehenden API-Renderer. Partner-ID bleibt 1111811; neuer Sub-ID für diese Auswahl: trilacheck-monatlich-kuendbar.
