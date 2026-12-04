@@ -1208,16 +1208,16 @@
 @media (max-width: 767px) {
     .tc-mobile-deals .tc-phone-api__layout { grid-template-columns: minmax(0, 1fr); }
 }
-/* Compact full-width links to existing comparisons and filters. */
+/* Three compact links to existing comparisons and filters at every width. */
 .tc-comparison-shortcuts {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 7px;
     margin-bottom: 20px;
 }
 .tc-comparison-shortcuts > a {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
     align-items: center;
     gap: 12px;
     min-width: 0;
@@ -1230,9 +1230,10 @@
     text-decoration: none;
 }
 .tc-comparison-shortcuts strong {
-    padding: 7px 10px;
-    border-radius: 5px;
-    background: #ffdf00;
+    min-width: 0;
+    padding: 7px 5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
     color: #12383d;
     font-size: .9rem;
     line-height: 1.2;
@@ -1251,7 +1252,7 @@
 .tc-comparison-shortcuts > a:focus-visible { outline: 2px solid #075052; outline-offset: 3px; }
 @media (max-width: 767px) {
     .tc-comparison-shortcuts { margin-bottom: 16px; }
-    .tc-comparison-shortcuts > a { gap: 8px; }
-    .tc-comparison-shortcuts strong { font-size: .8rem; padding-inline: 8px; }
+    .tc-comparison-shortcuts > a { gap: 4px; padding-inline: 6px; }
+    .tc-comparison-shortcuts strong { font-size: .8rem; padding-inline: 0; }
     .tc-comparison-shortcuts__text { font-size: .8rem; }
 }
