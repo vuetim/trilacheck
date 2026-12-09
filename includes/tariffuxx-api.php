@@ -70,7 +70,7 @@ function trilacheck_mobile_deals_shortcode( $attributes = array() ) {
 	}
 	if ( is_array( $attributes ) && 'unlimited-mobile' === ( $attributes['anbieter'] ?? '' ) && 'advanced' === ( $attributes['angebot'] ?? '' ) ) {
 		$settings['provider_name']  = 'unlimitedmobile';
-		$settings['product_ids']    = array( 60180, 60182 );
+		$settings['product_ids']    = array( 60612, 60613 );
 		$settings['product_names']  = array( 'Unlimited Advanced', 'Unlimited Advanced Flex' );
 		$settings['special_offers'] = false;
 		$settings['article_offers'] = true;
