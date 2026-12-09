@@ -55,6 +55,16 @@ function trilacheck_tariffuxx_key() {
 function trilacheck_mobile_deals_shortcode( $attributes = array() ) {
 	static $rendered = false;
 	if ( $rendered ) { return ''; }
+	if ( ! empty( $attributes['gruppe'] ) ) {
+		$settings = trilacheck_offer_group_settings( $attributes['gruppe'] );
+		if ( ! $settings ) { return '<p>Diese Angebotsauswahl ist derzeit nicht verfügbar.</p>'; }
+		$rendered = true;
+		ob_start();
+		echo '<div id="tarifvergleich" class="tc-mobile-deals">';
+		get_template_part( 'template-parts/phone-api-comparison', null, $settings );
+		echo '</div>';
+		return ob_get_clean();
+	}
 	$rendered = true;
 	ob_start();
 	echo '<div id="tarifvergleich" class="tc-mobile-deals">';
@@ -102,7 +112,7 @@ function trilacheck_tariffuxx_request( $endpoint, $params ) {
 	if ( ! $key ) {
 		return new WP_Error( 'tx_config', 'API nicht eingerichtet.' );
 	}
-	$cache_key = 'tc_tx_v2_' . md5( $endpoint . wp_json_encode( $params ) . $key );
+	$cache_key = 'tc_tx_v3_' . md5( $endpoint . wp_json_encode( $params ) . $key );
 	$cached = get_transient( $cache_key );
 	if ( false !== $cached ) {
 		return $cached;
@@ -120,7 +130,7 @@ function trilacheck_tariffuxx_request( $endpoint, $params ) {
 	if ( 'get-by-params' === $endpoint && empty( $params['is_bundle_data_only'] ) ) {
 		// SIM master data: retain only the metadata needed for topic-specific filters.
 		$data['products'] = array_map( static function ( $product ) {
-			return array( 'product_id' => $product['id'] ?? $product['product_id'] ?? 0, 'provider' => array( 'name' => $product['provider']['name'] ?? '', 'linkname' => $product['provider']['linkname'] ?? '' ), 'restricted_customer_group_code' => $product['restricted_customer_group_code'] ?? '', 'internet_data_volume' => $product['internet_data_volume'] ?? '' );
+			return array( 'product_id' => $product['product_id'] ?? $product['id'] ?? 0, 'name' => $product['name'] ?? '', 'provider' => array( 'name' => $product['provider']['name'] ?? '', 'linkname' => $product['provider']['linkname'] ?? '' ), 'restricted_customer_group_code' => $product['restricted_customer_group_code'] ?? '', 'internet_data_volume' => $product['internet_data_volume'] ?? '' );
 		}, $data['products'] );
 	} elseif ( 'get-by-params' === $endpoint ) {
 		// Store only model metadata; the full upstream catalogue is several MB.
@@ -136,11 +146,18 @@ function trilacheck_tariffuxx_request( $endpoint, $params ) {
 		$data['products'] = array( array( 'product_hardware_items' => array_values( $models ) ) );
 	}
 	set_transient( $cache_key, $data['products'], 'get-by-params' === $endpoint ? HOUR_IN_SECONDS : 5 * MINUTE_IN_SECONDS );
+	set_transient( $cache_key . '_fetched', time(), 'get-by-params' === $endpoint ? HOUR_IN_SECONDS : 5 * MINUTE_IN_SECONDS );
 	return $data['products'];
 }
 
 function trilacheck_tariffuxx_text( $value ) {
 	return wp_strip_all_tags( html_entity_decode( (string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+}
+
+/** Timestamp of a successful retrieval, never the current page-view time. */
+function trilacheck_tariffuxx_fetched_at( $endpoint, $params ) {
+	$key = trilacheck_tariffuxx_key();
+	return (int) get_transient( 'tc_tx_v3_' . md5( $endpoint . wp_json_encode( $params ) . $key ) . '_fetched' );
 }
 
 /** Use only tracked links issued for our partner account. Never use real_link. */

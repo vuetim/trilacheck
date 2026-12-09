@@ -20,6 +20,7 @@ while (have_posts()):
 					<h1><?php the_title(); ?></h1>
 					<div class="tc-article__meta"><time
 							datetime="<?php echo esc_attr(get_the_date(DATE_W3C)); ?>"><?php echo esc_html(get_the_date()); ?></time><span>·</span><span><?php printf(esc_html__('%s Min. Lesezeit', 'trilacheck'), esc_html(max(1, (int) ceil(str_word_count(wp_strip_all_tags(get_the_content())) / 200)))); ?></span>
+						<?php $editorial_updated = trilacheck_editorial_update_time( get_the_ID() ); if ( $editorial_updated ) : ?><span>·</span><span>Aktualisiert am <time datetime="<?php echo esc_attr( gmdate( DATE_W3C, $editorial_updated ) ); ?>"><?php echo esc_html( wp_date( 'd.m.Y', $editorial_updated ) ); ?></time></span><?php endif; ?>
 					</div>
 				</div>
 			</header>

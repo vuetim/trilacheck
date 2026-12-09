@@ -1250,6 +1250,15 @@
 .tc-comparison-shortcuts__arrow { font-size: 20px; line-height: 1; }
 .tc-comparison-shortcuts > a:hover { border-color: #075052; }
 .tc-comparison-shortcuts > a:focus-visible { outline: 2px solid #075052; outline-offset: 3px; }
+.tc-phone-api--selected .tc-phone-api__layout { display: block; }
+.tc-phone-api--selected .tc-phone-api__filters,
+.tc-phone-api--selected .tc-phone-api__mobile-controls,
+.tc-phone-api--selected .tc-phone-api__toolbar > label { display: none !important; }
+.tc-offer-overview { max-width: 100%; overflow-x: auto; margin-bottom: 12px; }
+.tc-offer-overview table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.tc-offer-overview caption { text-align: left; font-weight: 700; padding-bottom: 10px; }
+.tc-offer-overview th, .tc-offer-overview td { padding: 10px; text-align: left; vertical-align: top; border: 1px solid #d2e1e5; }
+.tc-offer-overview th { background: #f2f7f7; }
 @media (max-width: 767px) {
     .tc-comparison-shortcuts { margin-bottom: 16px; }
     .tc-comparison-shortcuts > a { gap: 4px; padding-inline: 6px; }

@@ -9,8 +9,10 @@ defined( 'ABSPATH' ) || exit;
 $mode = isset( $args['mode'] ) && 'sim' === $args['mode'] ? 'sim' : 'phone';
 $is_sim = 'sim' === $mode;
 $preset = $is_sim ? ( $args['preset'] ?? '' ) : '';
+$selected_group = ! empty( $args['selected_group'] );
 $defaults = array( 'deals' => array( 'daten' => '10000' ), 'mobilfunk' => array( 'daten' => '20000' ), '5gb' => array( 'daten' => '5000' ), '15gb' => array( 'daten' => '15000' ), '50gb' => array( 'daten' => '50000' ), 'prepaid' => array( 'tarifart' => 'prepaid' ), 'young' => array( 'zielgruppe' => 'young' ), 'unlimited' => array( 'daten' => 'unlimited' ) );
-$read = static function ( $name ) use ( $defaults, $preset ) {
+$read = static function ( $name ) use ( $defaults, $preset, $selected_group ) {
+	if ( $selected_group ) { return ''; }
 	return isset( $_GET[ $name ] ) && is_string( $_GET[ $name ] ) ? sanitize_text_field( wp_unslash( $_GET[ $name ] ) ) : ( $defaults[ $preset ][ $name ] ?? '' );
 };
 $phone        = $is_sim ? '' : $read( 'telefon' );
@@ -143,6 +145,7 @@ if ( $provider_filter ) {
 if ( $is_sim && ! empty( $args['product_ids'] ) ) {
 	$params['products'] = array_values( array_map( 'absint', $args['product_ids'] ) );
 }
+if ( $selected_group ) { $params['subid'] = $args['subid']; $params['count'] = 100; }
 if ( $is_sim && ! empty( $args['no_activation_fee'] ) ) {
 	// Documented API filter: later reimbursements do not qualify as fee-free.
 	$params['is_no_activation_fee'] = 1;
@@ -164,6 +167,7 @@ asort( $brands, SORT_NATURAL | SORT_FLAG_CASE );
 $cards = array();
 if ( ! is_wp_error( $offers ) ) {
 	foreach ( $offers as $offer ) {
+		if ( $selected_group && ! in_array( (int) ( $offer['product_id'] ?? 0 ), $args['product_ids'], true ) ) { continue; }
 		if ( $provider_filter && $provider_filter !== strtolower( preg_replace( '/[^a-z0-9]/i', '', $offer['provider']['name'] ?? '' ) ) ) { continue; }
 		if ( ! empty( $args['product_names'] ) && ! in_array( $offer['name'] ?? '', $args['product_names'], true ) ) { continue; }
 		$view = trilacheck_tariffuxx_offer( $offer, $mode );
@@ -189,12 +193,14 @@ if ( $is_sim && ! empty( $args['short_term'] ) ) {
 	unset( $fields['laufzeit'], $fields['tarifart'] );
 }
 ?>
-<section class="tc-phone-api" data-api-state="<?php echo is_wp_error( $offers ) ? 'error' : 'ready'; ?>" aria-label="<?php echo $is_sim ? 'SIM-only-Tarife vergleichen' : 'Handys mit Vertrag vergleichen'; ?>">
+<section class="tc-phone-api<?php echo $selected_group ? ' tc-phone-api--selected' : ''; ?>" data-api-state="<?php echo is_wp_error( $offers ) ? 'error' : 'ready'; ?>" aria-label="<?php echo $is_sim ? 'SIM-only-Tarife vergleichen' : 'Handys mit Vertrag vergleichen'; ?>">
 	<?php if ( empty( $args['special_offers'] ) && empty( $args['article_offers'] ) ) : ?>
 	<nav class="tc-phone-api__tabs" aria-label="Vergleich auswählen">
 		<a href="<?php echo esc_url( home_url( '/handy-mit-vertrag/' ) ); ?>#tarifvergleich" <?php if ( ! $is_sim ) : ?>class="is-current" aria-current="page"<?php endif; ?>><?php echo trilacheck_tariffuxx_icon( 'phone' ); ?> Handy mit Vertrag</a>
 		<a href="<?php echo esc_url( home_url( '/mobilfunk/' ) ); ?>#tarifvergleich" <?php if ( $is_sim ) : ?>class="is-current" aria-current="page"<?php endif; ?>><?php echo trilacheck_tariffuxx_icon( 'sim' ); ?> Nur SIM</a>
 	</nav>
+	<?php elseif ( $selected_group ) : ?>
+	<p class="tc-phone-api__source">Redaktionell ausgewählte Angebote. Preise und Bedingungen stammen aus den aktuellen verfügbaren Tarifdaten. Die Preisreihenfolge gilt nur innerhalb dieser Auswahl.</p>
 	<?php elseif ( ! empty( $args['short_term'] ) ) : ?>
 	<p class="tc-phone-api__source">SIM-only-Verträge mit maximal einem Monat Mindestlaufzeit laut API-Filter. Prüfe zusätzlich die Kündigungsfrist in den Tarifdetails. Der Durchschnitt über 24 Monate dient dem Preisvergleich und bedeutet keine Bindung für 24 Monate.</p>
 	<?php elseif ( ! empty( $args['no_activation_fee'] ) ) : ?>
@@ -203,15 +209,24 @@ if ( $is_sim && ! empty( $args['short_term'] ) ) {
 	<p class="tc-phone-api__source">Aktuelle Mobilfunk-Aktionen: Nicht jedes hier gelistete Aktionsangebot ist ausdrücklich ein Black-Friday- oder Black-Week-Angebot. Beachte den Aktionshinweis und die Bedingungen des jeweiligen Anbieters.</p>
 	<?php endif; ?>
 	<?php if ( is_wp_error( $offers ) ) : ?>
-		<div class="tc-phone-api__unavailable" role="status"><h2><?php echo $is_sim ? 'Handytarife vergleichen' : 'Handys mit Vertrag vergleichen'; ?></h2><p>Unser eigener Vergleich ist vorübergehend nicht erreichbar. Der bisherige Vergleich steht dir weiterhin zur Verfügung.</p>
+		<div class="tc-phone-api__unavailable" role="status"><h2><?php echo $is_sim ? 'Handytarife vergleichen' : 'Handys mit Vertrag vergleichen'; ?></h2><p><?php echo $selected_group ? 'Die ausgewählten Angebote sind momentan nicht erreichbar. Bitte versuche es später erneut.' : 'Unser eigener Vergleich ist vorübergehend nicht erreichbar. Der bisherige Vergleich steht dir weiterhin zur Verfügung.'; ?></p>
 		<?php if ( current_user_can( 'manage_options' ) ) : ?><p><a href="<?php echo esc_url( admin_url( 'options-reading.php' ) ); ?>">API-Einstellungen prüfen</a> · <?php echo 'tx_config' === $offers->get_error_code() ? 'API-Schlüssel fehlt auf diesem Server.' : 'Die API-Anfrage konnte nicht abgeschlossen werden.'; ?></p><?php endif; ?>
 		</div>
-		<?php if ( ! empty( $args['no_activation_fee'] ) || ! empty( $args['short_term'] ) ) : ?>
+		<?php if ( $selected_group || ! empty( $args['no_activation_fee'] ) || ! empty( $args['short_term'] ) ) : ?>
 		<p>Die gefilterten Angebote sind momentan nicht erreichbar. Bitte versuche es später erneut.</p>
 		<?php else : ?>
 		<?php if ( $is_sim ) { wp_enqueue_script( 'trilacheck-mobile-comparison-fallback', 'https://files.check24.net/widgets/auto/262971/c24pp-mobileservice-iframe/sim-only-iframe.js', array(), null, true ); get_template_part( 'template-parts/direct-comparison', null, array( 'type' => 'mobile' ) ); } else { echo do_shortcode( '[trilacheck_phone_contract]' ); } ?>
 		<?php endif; ?>
 	<?php else : ?>
+		<?php if ( $selected_group ) : ?>
+			<?php $fetched_at = trilacheck_tariffuxx_fetched_at( 'get-offers-by-params', $params ); if ( $fetched_at ) : ?>
+			<p class="tc-phone-api__source">Tarifdaten zuletzt erfolgreich abgerufen am <time datetime="<?php echo esc_attr( gmdate( DATE_W3C, $fetched_at ) ); ?>"><?php echo esc_html( wp_date( 'd.m.Y H:i', $fetched_at ) ); ?></time>.</p>
+			<?php endif; ?>
+			<?php $available_ids = array_unique( array_map( static function ( $card ) { return (int) ( $card['offer']['product_id'] ?? 0 ); }, $cards ) ); if ( array_diff( $args['product_ids'], $available_ids ) ) : ?>
+			<p class="tc-phone-api__source" role="status">Ein Teil der ausgewählten Angebote ist derzeit nicht verfügbar. Nicht verfügbare Angebote werden nicht mit alten Preisen angezeigt.</p>
+			<?php endif; ?>
+			<?php if ( ! empty( $args['show_overview'] ) ) { trilacheck_offer_group_overview( $cards ); } ?>
+		<?php endif; ?>
 		<div class="tc-phone-api__layout">
 			<div class="tc-phone-api__mobile-controls"><button type="button" class="tc-phone-api__filter-toggle" aria-expanded="true" aria-controls="tc-phone-filters"><?php echo trilacheck_tariffuxx_icon( 'filter' ); ?> Filter <?php echo trilacheck_tariffuxx_icon( 'chevron' ); ?></button><button type="button" class="tc-phone-api__sort-toggle"><?php echo trilacheck_tariffuxx_icon( 'sort' ); ?> Sortieren</button></div>
 			<form id="tc-phone-filters" method="get" action="<?php echo esc_url( get_permalink() ); ?>#tarifvergleich" class="tc-phone-api__filters">
@@ -284,8 +299,8 @@ if ( $is_sim && ! empty( $args['short_term'] ) ) {
 						</details>
 					</article>
 				<?php endforeach; ?>
-				<?php if ( ! $cards ) : ?><div class="tc-phone-api__empty" role="status"><h3>Keine passenden Angebote gefunden</h3><p>Erweitere deine Filter für Netz, Preis, Datenvolumen oder Laufzeit.</p><a href="<?php echo esc_url( get_permalink() ); ?>#tarifvergleich">Alle Angebote anzeigen →</a></div><?php endif; ?>
-				<nav class="tc-phone-api__pagination" aria-label="Angebotsseiten"><?php if ( $page > 1 ) : ?><a href="<?php echo esc_url( add_query_arg( 'angebote_seite', $page - 1 ) . '#tarifvergleich' ); ?>">← Zurück</a><?php endif; ?><?php if ( count( $offers ) >= 12 && $page < 100 ) : ?><a href="<?php echo esc_url( add_query_arg( 'angebote_seite', $page + 1 ) . '#tarifvergleich' ); ?>">Weitere Angebote →</a><?php endif; ?></nav>
+				<?php if ( ! $cards ) : ?><div class="tc-phone-api__empty" role="status"><h3>Keine passenden Angebote gefunden</h3><?php if ( $selected_group ) : ?><p>Die ausgewählten Angebote sind aktuell nicht verfügbar. Bitte prüfe später erneut.</p><?php else : ?><p>Erweitere deine Filter für Netz, Preis, Datenvolumen oder Laufzeit.</p><a href="<?php echo esc_url( get_permalink() ); ?>#tarifvergleich">Alle Angebote anzeigen →</a><?php endif; ?></div><?php endif; ?>
+				<?php if ( ! $selected_group ) : ?><nav class="tc-phone-api__pagination" aria-label="Angebotsseiten"><?php if ( $page > 1 ) : ?><a href="<?php echo esc_url( add_query_arg( 'angebote_seite', $page - 1 ) . '#tarifvergleich' ); ?>">← Zurück</a><?php endif; ?><?php if ( count( $offers ) >= 12 && $page < 100 ) : ?><a href="<?php echo esc_url( add_query_arg( 'angebote_seite', $page + 1 ) . '#tarifvergleich' ); ?>">Weitere Angebote →</a><?php endif; ?></nav><?php endif; ?>
 				<p class="tc-phone-api__disclosure">Tarifdaten: TARIFFUXX · Kostenloser Vergleich. Bei einem Vertragsabschluss können wir eine Provision erhalten. Für dich entstehen keine zusätzlichen Gebühren durch Trilacheck.</p>
 			</div>
 		</div>

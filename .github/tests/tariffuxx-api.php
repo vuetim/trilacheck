@@ -27,7 +27,7 @@ function esc_attr( $value ) { return esc_html( $value ); }
 function esc_url( $value ) { return esc_html( $value ); }
 function get_permalink() { return 'https://trilacheck.de/handy-mit-vertrag/'; }
 function home_url( $path ) { return 'https://trilacheck.de' . $path; }
-function current_user_can( $capability ) { return false; }
+function current_user_can( $capability, ...$args ) { return $GLOBALS['test_can_manage'] ?? false; }
 function checked( $value ) { if ( $value ) { echo 'checked'; } }
 function selected( $a, $b ) { if ( (string) $a === (string) $b ) { echo 'selected'; } }
 function number_format_i18n( $value, $decimals ) { return number_format( $value, $decimals, ',', '.' ); }

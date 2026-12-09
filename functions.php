@@ -278,3 +278,5 @@ add_filter( 'comments_array', '__return_empty_array', 10, 2 );
 
 require_once get_template_directory() . '/includes/comparison-support.php';
 require_once get_template_directory() . '/includes/tariffuxx-api.php';
+require_once get_template_directory() . '/includes/offer-dashboard.php';
+require_once get_template_directory() . '/includes/editorial-updates.php';
