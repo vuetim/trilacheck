@@ -12,16 +12,18 @@ class Element {
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
 function create(initial = []) {
-  const names = ['tc-offer-dashboard', 'tc-offer-ids', 'tc-offer-subid', 'tc-offer-query', 'tc-offer-status', 'tc-offer-results', 'tc-offer-selected', 'tc-offer-more', 'tc-offer-search'];
+  const names = ['tc-offer-dashboard', 'tc-offer-ids', 'tc-offer-mode', 'tc-offer-phone-items', 'tc-offer-phone-picker', 'tc-offer-phone', 'tc-offer-subid', 'tc-offer-query', 'tc-offer-status', 'tc-offer-results', 'tc-offer-selected', 'tc-offer-more', 'tc-offer-search'];
   const nodes = Object.fromEntries(names.map(name => [name, new Element()]));
   nodes['tc-offer-ids'].value = JSON.stringify(initial);
+  nodes['tc-offer-mode'].value = 'sim';
+  nodes['tc-offer-phone-items'].value = '[]';
   nodes['tc-offer-subid'].value = 'trilacheck-test';
   nodes['tc-offer-dashboard'].dataset.nonce = 'nonce';
   const responses = [];
   const requests = [];
   vm.runInNewContext(source, {
     URL, URLSearchParams,
-    window: { ajaxurl: '/wp-admin/admin-ajax.php' },
+    window: { ajaxurl: '/wp-admin/admin-ajax.php', confirm: () => true },
     document: { getElementById: id => nodes[id], createElement: () => new Element() },
     fetch: async (url, options) => {
       requests.push({ url, body: new URLSearchParams(options.body), credentials: options.credentials });
@@ -66,5 +68,26 @@ const response = (offers, more = false) => ({ success: true, data: { offers, mor
   limited.nodes['tc-offer-results'].children[0].children[1].listeners.click();
   assert.equal(JSON.parse(limited.nodes['tc-offer-ids'].value).length, 12, 'The picker must enforce its selection limit.');
   assert.match(limited.nodes['tc-offer-status'].textContent, /Maximal 12/);
+  const phones = create();
+  phones.responses.push({ success: true, data: { phones: [{ slug: 'apple-iphone-17', name: 'Apple iPhone 17' }] } });
+  phones.nodes['tc-offer-mode'].value = 'phone';
+  phones.nodes['tc-offer-mode'].listeners.change(); await flush();
+  assert.equal(phones.nodes['tc-offer-phone-picker'].hidden, false);
+  assert.equal(phones.nodes['tc-offer-phone'].children[0].value, 'apple-iphone-17');
+  const reference = { product_id: 59758, config_id: 9841852, phone: 'apple-iphone-17', hardware: [1143] };
+  const phoneOffer = { ...offer(59758), key: '59758:9841852', reference, name: 'Apple iPhone 17 256GB Schwarz', tariff: 'otelo Allnet', device_price: '49,00 €' };
+  phones.nodes['tc-offer-phone'].value = 'apple-iphone-17';
+  phones.responses.push(response([phoneOffer]));
+  phones.nodes['tc-offer-search'].listeners.click(); await flush();
+  assert.equal(phones.requests[1].body.get('mode'), 'phone');
+  assert.equal(phones.requests[1].body.get('phone'), 'apple-iphone-17');
+  phones.nodes['tc-offer-results'].children[0].children[1].listeners.click();
+  assert.deepEqual(JSON.parse(phones.nodes['tc-offer-phone-items'].value), [reference], 'Phone selection must retain configuration and hardware, not just tariff ID.');
+  assert.deepEqual(JSON.parse(phones.nodes['tc-offer-ids'].value), [], 'Phone references must not leak into the SIM selector.');
+  phones.nodes['tc-offer-selected'].children[0].children[1].listeners.click();
+  assert.deepEqual(JSON.parse(phones.nodes['tc-offer-phone-items'].value), []);
+  phones.nodes['tc-offer-mode'].value = 'sim';
+  phones.nodes['tc-offer-mode'].listeners.change();
+  assert.equal(phones.nodes['tc-offer-phone-picker'].hidden, true);
   console.log('PASS: dashboard search, stable selection, pagination, API errors, removal and selection limit.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

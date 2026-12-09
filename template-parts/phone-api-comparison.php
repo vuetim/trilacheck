@@ -21,7 +21,7 @@ $network      = $read( 'netz' );
 $data         = $read( 'daten' );
 $upfront      = $read( 'anzahlung' );
 // Quick buttons submit the existing filters and override only the device price.
-if ( ! $is_sim && isset( $_GET['geraetepreis'] ) && is_string( $_GET['geraetepreis'] ) && in_array( $_GET['geraetepreis'], array( '', '0', '1', '50' ), true ) ) {
+if ( ! $selected_group && ! $is_sim && isset( $_GET['geraetepreis'] ) && is_string( $_GET['geraetepreis'] ) && in_array( $_GET['geraetepreis'], array( '', '0', '1', '50' ), true ) ) {
 	$upfront = $_GET['geraetepreis'];
 }
 $budget       = $read( 'budget' );
@@ -30,7 +30,7 @@ $sort         = 'monthly' === $read( 'sortierung' ) ? 'monthly' : 'effective';
 $esim         = '1' === $read( 'esim' );
 $five_g       = '1' === $read( '5g' );
 $page         = max( 1, min( 100, absint( $read( 'angebote_seite' ) ) ) );
-$catalogue    = $is_sim ? array() : trilacheck_tariffuxx_devices();
+$catalogue    = $is_sim || $selected_group ? array() : trilacheck_tariffuxx_devices();
 $brands       = array();
 foreach ( $catalogue as $device ) {
 	if ( $device['brand'] ) {
@@ -153,7 +153,7 @@ if ( $is_sim && ! empty( $args['no_activation_fee'] ) ) {
 }
 // The upstream silently ignores unknown filter values. Never show unrelated
 // phones as if they matched a removed or mistyped model deep link.
-$offers = isset( $master ) && is_wp_error( $master ) ? $master : ( $unknown_brand || $unknown_model || array() === $topic_ids || ( $provider_filter && empty( $provider_ids ) ) ? array() : trilacheck_tariffuxx_request( 'get-offers-by-params', $params ) );
+$offers = $selected_group && ! $is_sim ? trilacheck_offer_phone_fetch( $args['selected_items'], $args['subid'] ) : ( isset( $master ) && is_wp_error( $master ) ? $master : ( $unknown_brand || $unknown_model || array() === $topic_ids || ( $provider_filter && empty( $provider_ids ) ) ? array() : trilacheck_tariffuxx_request( 'get-offers-by-params', $params ) ) );
 if ( $provider_filter && empty( $provider_ids ) ) {
 	$offers = is_wp_error( $provider_catalogue ) ? $provider_catalogue : array();
 }
@@ -168,6 +168,7 @@ $cards = array();
 if ( ! is_wp_error( $offers ) ) {
 	foreach ( $offers as $offer ) {
 		if ( $selected_group && ! in_array( (int) ( $offer['product_id'] ?? 0 ), $args['product_ids'], true ) ) { continue; }
+		if ( $selected_group && ! $is_sim && ! trilacheck_offer_phone_matches( $offer, $args['selected_items'] ) ) { continue; }
 		if ( $provider_filter && $provider_filter !== strtolower( preg_replace( '/[^a-z0-9]/i', '', $offer['provider']['name'] ?? '' ) ) ) { continue; }
 		if ( ! empty( $args['product_names'] ) && ! in_array( $offer['name'] ?? '', $args['product_names'], true ) ) { continue; }
 		$view = trilacheck_tariffuxx_offer( $offer, $mode );
@@ -219,10 +220,13 @@ if ( $is_sim && ! empty( $args['short_term'] ) ) {
 		<?php endif; ?>
 	<?php else : ?>
 		<?php if ( $selected_group ) : ?>
-			<?php $fetched_at = trilacheck_tariffuxx_fetched_at( 'get-offers-by-params', $params ); if ( $fetched_at ) : ?>
+			<?php $fetched_at = $is_sim ? trilacheck_tariffuxx_fetched_at( 'get-offers-by-params', $params ) : trilacheck_offer_phone_fetched_at( $args['selected_items'], $args['subid'] ); if ( $fetched_at ) : ?>
 			<p class="tc-phone-api__source">Tarifdaten zuletzt erfolgreich abgerufen am <time datetime="<?php echo esc_attr( gmdate( DATE_W3C, $fetched_at ) ); ?>"><?php echo esc_html( wp_date( 'd.m.Y H:i', $fetched_at ) ); ?></time>.</p>
 			<?php endif; ?>
-			<?php $available_ids = array_unique( array_map( static function ( $card ) { return (int) ( $card['offer']['product_id'] ?? 0 ); }, $cards ) ); if ( array_diff( $args['product_ids'], $available_ids ) ) : ?>
+			<?php
+			$available_ids = array_unique( array_map( static function ( $card ) use ( $is_sim ) { return $is_sim ? (int) ( $card['offer']['product_id'] ?? 0 ) : trilacheck_offer_phone_key( trilacheck_offer_phone_reference( $card['offer'] ) ); }, $cards ) );
+			$expected_ids = $is_sim ? $args['product_ids'] : array_map( 'trilacheck_offer_phone_key', $args['selected_items'] );
+			if ( array_diff( $expected_ids, $available_ids ) ) : ?>
 			<p class="tc-phone-api__source" role="status">Ein Teil der ausgewählten Angebote ist derzeit nicht verfügbar. Nicht verfügbare Angebote werden nicht mit alten Preisen angezeigt.</p>
 			<?php endif; ?>
 			<?php if ( ! empty( $args['show_overview'] ) ) { trilacheck_offer_group_overview( $cards ); } ?>

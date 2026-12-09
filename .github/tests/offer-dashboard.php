@@ -93,3 +93,37 @@ check( trilacheck_editorial_update_time( 5 ) >= $before, 'Explicit authorized ed
 $data = trilacheck_editorial_schema_date( array( 'datePublished' => 'original' ) );
 check( 'original' === $data['datePublished'] && gmdate( DATE_W3C, trilacheck_editorial_update_time( 5 ) ) === $data['dateModified'], 'Schema must preserve publication date and use the explicit editorial update.' );
 echo "PASS: offer groups, authorization, nonce checks, safe saving, API outages, selected IDs, dynamic cost table and explicit editorial dates.\n";
+
+// Handset groups must preserve the exact configuration, memory/color and tracking link.
+$phone = $offer;
+$phone['name'] = 'otelo Allnet-Flat';
+$phone['product_id'] = 59758;
+$phone['id'] = 9841852;
+$phone['product_link'] = 'https://www.tariffuxx.de/handytarife/angebot/59758?phi%5B0%5D=1143&r=1111811&subid=trilacheck-iphone';
+$phone['product_hardware_items'] = array( array( 'id' => 1143, 'brand_modal_identifier' => 'apple-iphone-17', 'brand' => 'Apple', 'model' => 'iPhone 17', 'description' => 'Apple iPhone 17 256GB Schwarz' ) );
+$phone['one_time_product_charges'][] = array( 'description' => 'Gerätepreis', 'value' => 49 );
+$reference = trilacheck_offer_phone_reference( $phone );
+check( 1143 === $reference['hardware'][0] && 9841852 === $reference['config_id'], 'Phone reference must include exact hardware and configuration.' );
+$wrong_color = $phone; $wrong_color['product_hardware_items'][0]['id'] = 1144;
+$wrong_config = $phone; $wrong_config['id'] = 9841853;
+$GLOBALS['response_offers'] = array( $phone, $wrong_color, $wrong_config, $unselected );
+$phones = trilacheck_offer_phone_fetch( array( $reference ), 'trilacheck-iphone' );
+check( 1 === count( $phones ) && $phones[0]['product_link'] === $phone['product_link'], 'Only selected color/configuration may render; API-issued phi and partner parameters must remain unchanged.' );
+check( array( 'apple-iphone-17' ) === $GLOBALS['request']['phone'] && array( '59758' ) === $GLOBALS['request']['products'], 'Phone retrieval must scope both tariff and model.' );
+$phone_row = trilacheck_offer_admin_row( $phone, 'phone' );
+check( '59758:9841852' === $phone_row['key'] && '49,00 €' === $phone_row['device_price'], 'Dashboard must distinguish tariff and one-time handset cost.' );
+$_POST = array( 'tc_offer_nonce' => 'valid', 'tc_offer_mode' => 'phone', 'tc_offer_ids' => '[]', 'tc_offer_phone_items' => json_encode( array( $reference ) ), 'tc_offer_subid' => 'trilacheck-iphone', 'tc_offer_overview' => '1' );
+trilacheck_offer_group_save( 10 );
+check( 'phone' === $GLOBALS['test_meta'][10]['_tc_offer_mode'] && array( $reference ) === $GLOBALS['test_meta'][10]['_tc_offer_phone_items'], 'A validated handset selection must save independently of SIM groups.' );
+$args = trilacheck_offer_group_settings( 10 );
+check( 'phone' === $args['mode'], 'Group shortcode must resolve the saved handset mode.' );
+$GLOBALS['test_can_manage'] = false;
+$_GET = array( 'geraetepreis' => '0', 'telefon' => 'attacker-model' );
+ob_start(); include dirname( __DIR__, 2 ) . '/template-parts/phone-api-comparison.php'; $phone_html = ob_get_clean();
+check( 1 === substr_count( $phone_html, 'class="tc-phone-api__card"' ) && str_contains( $phone_html, 'Apple iPhone 17 256GB Schwarz' ), 'Handset group must render only the selected configuration.' );
+check( str_contains( $phone_html, 'phi%5B0%5D=1143' ) && ! isset( $GLOBALS['request']['max_phone_price'] ), 'Handset tracking must survive and GET filters must not change editorial selection.' );
+check( str_contains( $phone_html, 'Gerätepreis: 49,00' ), 'Dynamic overview must include the device payment.' );
+$GLOBALS['simulate_error'] = true;
+ob_start(); include dirname( __DIR__, 2 ) . '/template-parts/phone-api-comparison.php'; $phone_error = ob_get_clean();
+check( ! str_contains( $phone_error, 'LEGACY_FALLBACK' ), 'Failed phone selections must never widen to an unrelated calculator.' );
+echo "PASS: handset group saving, exact configuration/color, device costs, affiliate device parameters and safe rendering.\n";

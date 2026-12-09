@@ -1,6 +1,7 @@
 <?php
-/** Editor-selected SIM offer groups. Prices always come from the shared API. */
+/** Editor-selected offer groups. Prices always come from the shared API. */
 defined( 'ABSPATH' ) || exit;
+require_once __DIR__ . '/offer-phone-groups.php';
 
 add_action( 'init', function () {
 	register_post_type( 'tc_offer_group', array(
@@ -32,10 +33,12 @@ function trilacheck_offer_group_settings( $id ) {
 	if ( ! is_scalar( $id ) || ! ctype_digit( (string) $id ) ) { return false; }
 	$post = get_post( (int) $id );
 	if ( ! $post || 'tc_offer_group' !== $post->post_type || 'publish' !== $post->post_status ) { return false; }
-	$ids = trilacheck_offer_ids( get_post_meta( $post->ID, '_tc_offer_ids', true ) );
+	$mode = 'phone' === get_post_meta( $post->ID, '_tc_offer_mode', true ) ? 'phone' : 'sim';
+	$items = trilacheck_offer_phone_items( get_post_meta( $post->ID, '_tc_offer_phone_items', true ) );
+	$ids = 'phone' === $mode ? array_values( array_unique( array_column( $items, 'product_id' ) ) ) : trilacheck_offer_ids( get_post_meta( $post->ID, '_tc_offer_ids', true ) );
 	if ( ! $ids ) { return false; }
 	return array(
-		'mode' => 'sim', 'preset' => 'editorial', 'article_offers' => true,
+		'mode' => $mode, 'preset' => 'editorial', 'article_offers' => true, 'selected_items' => $items,
 		'product_ids' => $ids, 'selected_group' => true,
 		'group_title' => get_the_title( $post ),
 		'show_overview' => '1' === get_post_meta( $post->ID, '_tc_offer_overview', true ),
@@ -58,10 +61,13 @@ function trilacheck_offer_group_fetch( $ids, $subid ) {
 	} ) );
 }
 
-function trilacheck_offer_admin_row( $offer ) {
-	$view = trilacheck_tariffuxx_offer( $offer, 'sim' );
+function trilacheck_offer_admin_row( $offer, $mode = 'sim' ) {
+	$view = trilacheck_tariffuxx_offer( $offer, $mode );
+	$reference = 'phone' === $mode ? trilacheck_offer_phone_reference( $offer ) : null;
 	return array(
+		'key' => $reference ? trilacheck_offer_phone_key( $reference ) : (int) $offer['product_id'], 'reference' => $reference,
 		'id' => (int) $offer['product_id'], 'name' => $view['phone'], 'provider' => $view['provider'],
+		'tariff' => $view['tariff'], 'device_price' => 'phone' === $mode ? $view['device_price'] : '',
 		'network' => $view['network'], 'data' => $view['data'], 'term' => $view['term'],
 		'monthly' => $view['monthly'], 'billing' => $view['billing'], 'phases' => $view['phases'],
 		'once' => $view['extra_price'], 'average' => $view['average'], 'link' => $view['link'],
@@ -69,25 +75,30 @@ function trilacheck_offer_admin_row( $offer ) {
 }
 
 add_action( 'add_meta_boxes_tc_offer_group', function () {
-	add_meta_box( 'tc-offer-picker', 'SIM-only-Angebote aus der API auswählen', 'trilacheck_offer_picker_box', 'tc_offer_group', 'normal', 'high' );
+	add_meta_box( 'tc-offer-picker', 'Angebote aus der API auswählen', 'trilacheck_offer_picker_box', 'tc_offer_group', 'normal', 'high' );
 } );
 
 function trilacheck_offer_picker_box( $post ) {
 	wp_nonce_field( 'tc_offer_group_save', 'tc_offer_nonce' );
 	$ids = trilacheck_offer_ids( get_post_meta( $post->ID, '_tc_offer_ids', true ) );
+	$mode = 'phone' === get_post_meta( $post->ID, '_tc_offer_mode', true ) ? 'phone' : 'sim';
+	$items = trilacheck_offer_phone_items( get_post_meta( $post->ID, '_tc_offer_phone_items', true ) );
 	$subid = trilacheck_offer_subid( get_post_meta( $post->ID, '_tc_offer_subid', true ), 'trilacheck-gruppe-' . $post->ID );
 	?>
 	<div id="tc-offer-dashboard" data-nonce="<?php echo esc_attr( wp_create_nonce( 'tc_offer_search' ) ); ?>">
-		<p>1. Angebote suchen und auswählen. 2. Gruppe veröffentlichen. 3. Shortcode im Beitrag verwenden. Maximal 12 SIM-only-Tarife pro Gruppe.</p>
+		<p>1. Angebotsart wählen und Angebote auswählen. 2. Gruppe veröffentlichen. 3. Shortcode im Beitrag verwenden. Maximal 12 Angebote pro Gruppe.</p>
+		<p><label for="tc-offer-mode"><strong>Angebotsart</strong></label><br><select id="tc-offer-mode" name="tc_offer_mode"><option value="sim" <?php selected( $mode, 'sim' ); ?>>SIM-only</option><option value="phone" <?php selected( $mode, 'phone' ); ?>>Handy mit Vertrag</option></select></p>
 		<p><strong>Shortcode:</strong> <code>[trilacheck_mobile_deals gruppe="<?php echo (int) $post->ID; ?>"]</code></p>
 		<p><label for="tc-offer-subid"><strong>Sub-ID für die Erfolgsmessung</strong></label><br><input id="tc-offer-subid" name="tc_offer_subid" type="text" class="regular-text" maxlength="75" pattern="trilacheck-[a-z0-9-]{1,64}" value="<?php echo esc_attr( $subid ); ?>"></p>
 		<p><label><input type="checkbox" name="tc_offer_overview" value="1" <?php checked( '1' === get_post_meta( $post->ID, '_tc_offer_overview', true ) || 'auto-draft' === $post->post_status ); ?>> Dynamische Kostenübersicht über den Angebotskarten anzeigen</label></p>
 		<input id="tc-offer-ids" type="hidden" name="tc_offer_ids" value="<?php echo esc_attr( wp_json_encode( $ids ) ); ?>">
+		<input id="tc-offer-phone-items" type="hidden" name="tc_offer_phone_items" value="<?php echo esc_attr( wp_json_encode( $items ) ); ?>">
 		<h3>Ausgewählte Angebote</h3>
 		<p>Entfernte Angebote werden nicht durch fremde Tarife ersetzt. Prüfe die Auswahl regelmäßig. Preisänderungen aktualisieren sich über die API; das Datum des Beitrags bleibt davon unberührt.</p>
 		<div id="tc-offer-selected"></div>
 		<hr>
-		<p><label for="tc-offer-query">Tarif oder Anbieter suchen, z. B. Unlimited Advanced oder Happy SIM</label></p>
+		<div id="tc-offer-phone-picker" <?php if ( 'phone' !== $mode ) : ?>hidden<?php endif; ?>><p><label for="tc-offer-phone"><strong>Smartphone wählen</strong></label><br><select id="tc-offer-phone"><option value="">Bitte Smartphone wählen</option></select></p><p>Erst ein Modell wählen, dann suchen. Die Auswahl speichert auch die konkrete Gerätevariante (z. B. Speicher/Farbe). Für weitere Geräte kannst du das Modell wechseln und zusätzliche Angebote auswählen.</p></div>
+		<p><label for="tc-offer-query">Tarif oder Anbieter suchen (bei Handy mit Vertrag optional, nach der Modellwahl)</label></p>
 		<p class="tc-offer-search"><input id="tc-offer-query" type="search" class="regular-text"><button type="button" class="button button-primary" id="tc-offer-search">API durchsuchen</button></p>
 		<p id="tc-offer-status" role="status" aria-live="polite"></p>
 		<div id="tc-offer-results"></div>
@@ -107,8 +118,26 @@ add_action( 'wp_ajax_tc_offer_search', function () {
 	if ( ! current_user_can( 'manage_options' ) ) { wp_send_json_error( array( 'message' => 'Keine Berechtigung.' ), 403 ); }
 	check_ajax_referer( 'tc_offer_search', 'nonce' );
 	$subid = trilacheck_offer_subid( isset( $_POST['subid'] ) && is_string( $_POST['subid'] ) ? wp_unslash( $_POST['subid'] ) : '' );
+	$mode = isset( $_POST['mode'] ) && 'phone' === $_POST['mode'] ? 'phone' : 'sim';
+	if ( 'phone' === $mode && isset( $_POST['catalogue'] ) && 'phones' === $_POST['catalogue'] ) {
+		$models = trilacheck_tariffuxx_request( 'get-by-params', array( 'type' => 1, 'is_bundle_data_only' => 1 ) );
+		if ( is_wp_error( $models ) ) { wp_send_json_error( array( 'message' => 'Der Gerätekatalog ist momentan nicht erreichbar.' ), 502 ); }
+		$choices = array();
+		foreach ( $models as $product ) {
+			foreach ( (array) ( $product['product_hardware_items'] ?? array() ) as $device ) {
+				$slug = $device['brand_modal_identifier'] ?? '';
+				if ( is_string( $slug ) && preg_match( '/^[a-z0-9][a-z0-9-]{1,119}$/D', $slug ) ) { $choices[ $slug ] = array( 'slug' => $slug, 'name' => trilacheck_tariffuxx_text( $device['name'] ?? $slug ) ); }
+			}
+		}
+		usort( $choices, static function ( $a, $b ) { return strnatcasecmp( $a['name'], $b['name'] ); } );
+		wp_send_json_success( array( 'phones' => array_values( $choices ) ) );
+	}
 	$selected = isset( $_POST['ids'] ) && is_string( $_POST['ids'] ) ? json_decode( wp_unslash( $_POST['ids'] ), true ) : null;
-	if ( is_array( $selected ) ) {
+	$phone_items = isset( $_POST['items'] ) && is_string( $_POST['items'] ) ? json_decode( wp_unslash( $_POST['items'] ), true ) : null;
+	if ( 'phone' === $mode && is_array( $phone_items ) ) {
+		$offers = trilacheck_offer_phone_fetch( $phone_items, $subid );
+		$more = false;
+	} elseif ( 'sim' === $mode && is_array( $selected ) ) {
 		$offers = trilacheck_offer_group_fetch( $selected, $subid );
 		$more = false;
 	} else {
@@ -116,6 +145,12 @@ add_action( 'wp_ajax_tc_offer_search', function () {
 		$query = substr( $query, 0, 100 );
 		$page = min( 100, max( 1, absint( $_POST['page'] ?? 1 ) ) );
 		$params = array( 'type' => 1, 'incl_bundles' => 0, 'filter' => 0, 'count' => 30, 'from' => ( $page - 1 ) * 30, 'com_only' => 1, 'subid' => $subid, 'average_price_calculation_months' => 24, 'sort_prop' => 'EFFECTIVE_COSTS' );
+		if ( 'phone' === $mode ) {
+			$phone = isset( $_POST['phone'] ) && is_string( $_POST['phone'] ) ? wp_unslash( $_POST['phone'] ) : '';
+			if ( ! preg_match( '/^[a-z0-9][a-z0-9-]{1,119}$/D', $phone ) || 'simonly' === $phone ) { wp_send_json_error( array( 'message' => 'Bitte zuerst ein Smartphone wählen.' ), 400 ); }
+			$params['incl_bundles'] = 1;
+			$params['phone'] = array( $phone );
+		}
 		$matches = null;
 		if ( '' !== $query ) {
 			$catalogue = trilacheck_tariffuxx_request( 'get-by-params', array( 'type' => 1 ) );
@@ -133,13 +168,17 @@ add_action( 'wp_ajax_tc_offer_search', function () {
 		$offers = array() === $matches ? array() : trilacheck_tariffuxx_request( 'get-offers-by-params', $params );
 		$more = ! is_wp_error( $offers ) && count( $offers ) >= 30;
 		if ( ! is_wp_error( $offers ) ) {
-			$offers = array_values( array_filter( $offers, static function ( $offer ) use ( $matches ) {
-				return ! empty( $offer['product_id'] ) && ( null === $matches || in_array( (int) $offer['product_id'], $matches, true ) ) && trilacheck_tariffuxx_offer( $offer, 'sim' );
+			$offers = array_values( array_filter( $offers, static function ( $offer ) use ( $matches, $mode, $params ) {
+				if ( 'phone' === $mode ) {
+					$ref = trilacheck_offer_phone_reference( $offer );
+					if ( ! $ref || $params['phone'][0] !== $ref['phone'] ) { return false; }
+				}
+				return ! empty( $offer['product_id'] ) && ( null === $matches || in_array( (int) $offer['product_id'], $matches, true ) ) && trilacheck_tariffuxx_offer( $offer, $mode );
 			} ) );
 		}
 	}
 	if ( is_wp_error( $offers ) ) { wp_send_json_error( array( 'message' => 'API momentan nicht erreichbar. Die gespeicherte Auswahl bleibt erhalten.' ), 502 ); }
-	wp_send_json_success( array( 'offers' => array_map( 'trilacheck_offer_admin_row', $offers ), 'more' => $more ) );
+	wp_send_json_success( array( 'offers' => array_map( static function ( $offer ) use ( $mode ) { return trilacheck_offer_admin_row( $offer, $mode ); }, $offers ), 'more' => $more ) );
 } );
 
 function trilacheck_offer_group_save( $post_id ) {
@@ -149,6 +188,28 @@ function trilacheck_offer_group_save( $post_id ) {
 	$decoded = json_decode( wp_unslash( $_POST['tc_offer_ids'] ), true );
 	$ids = trilacheck_offer_ids( $decoded );
 	$subid = trilacheck_offer_subid( isset( $_POST['tc_offer_subid'] ) && is_string( $_POST['tc_offer_subid'] ) ? wp_unslash( $_POST['tc_offer_subid'] ) : '', 'trilacheck-gruppe-' . $post_id );
+	if ( isset( $_POST['tc_offer_mode'] ) && 'phone' === $_POST['tc_offer_mode'] ) {
+		$raw_items = isset( $_POST['tc_offer_phone_items'] ) && is_string( $_POST['tc_offer_phone_items'] ) ? json_decode( wp_unslash( $_POST['tc_offer_phone_items'] ), true ) : null;
+		$items = trilacheck_offer_phone_items( $raw_items );
+		if ( ! is_array( $raw_items ) || count( $items ) !== count( $raw_items ) ) {
+			set_transient( 'tc_offer_error_' . get_current_user_id(), 'Ungültige Geräteauswahl. Die bisherige Auswahl wurde beibehalten.', MINUTE_IN_SECONDS ); return;
+		}
+		$offers = trilacheck_offer_phone_fetch( $items, $subid );
+		if ( is_wp_error( $offers ) ) { set_transient( 'tc_offer_error_' . get_current_user_id(), 'API nicht erreichbar. Die bisherige Geräteauswahl wurde beibehalten.', MINUTE_IN_SECONDS ); return; }
+		$available = array_map( static function ( $offer ) { return trilacheck_offer_phone_reference( $offer ); }, $offers );
+		$previous = 'phone' === get_post_meta( $post_id, '_tc_offer_mode', true ) ? trilacheck_offer_phone_items( get_post_meta( $post_id, '_tc_offer_phone_items', true ) ) : array();
+		foreach ( $items as $item ) {
+			if ( ! in_array( $item, $available, true ) && ! in_array( $item, $previous, true ) ) {
+				set_transient( 'tc_offer_error_' . get_current_user_id(), 'Eine neue Gerätevariante ist nicht mehr verfügbar. Bitte die Auswahl erneut prüfen.', MINUTE_IN_SECONDS ); return;
+			}
+		}
+		update_post_meta( $post_id, '_tc_offer_mode', 'phone' );
+		update_post_meta( $post_id, '_tc_offer_phone_items', $items );
+		update_post_meta( $post_id, '_tc_offer_ids', array_values( array_unique( array_column( $items, 'product_id' ) ) ) );
+		update_post_meta( $post_id, '_tc_offer_subid', $subid );
+		update_post_meta( $post_id, '_tc_offer_overview', isset( $_POST['tc_offer_overview'] ) ? '1' : '0' );
+		return;
+	}
 	if ( ! is_array( $decoded ) || count( $decoded ) > 12 || count( $decoded ) !== count( $ids ) ) {
 		set_transient( 'tc_offer_error_' . get_current_user_id(), 'Ungültige Auswahl. Die bisherige Angebotsauswahl wurde beibehalten.', MINUTE_IN_SECONDS ); return;
 	}
@@ -162,6 +223,8 @@ function trilacheck_offer_group_save( $post_id ) {
 		set_transient( 'tc_offer_error_' . get_current_user_id(), 'Ein neu ausgewähltes Angebot ist nicht mehr verfügbar oder hat keinen gültigen Partnerlink. Auswahl erneut prüfen.', MINUTE_IN_SECONDS ); return;
 	}
 	update_post_meta( $post_id, '_tc_offer_ids', $ids );
+	update_post_meta( $post_id, '_tc_offer_mode', 'sim' );
+	update_post_meta( $post_id, '_tc_offer_phone_items', array() );
 	update_post_meta( $post_id, '_tc_offer_subid', $subid );
 	update_post_meta( $post_id, '_tc_offer_overview', isset( $_POST['tc_offer_overview'] ) ? '1' : '0' );
 }
@@ -183,7 +246,7 @@ function trilacheck_offer_group_overview( $cards ) {
 	echo '<div class="tc-offer-overview"><table><caption>Aktuelle Kosten und Vertragsbedingungen der ausgewählten Angebote</caption><thead><tr><th scope="col">Tarif</th><th scope="col">Grundgebühr</th><th scope="col">Einmalkosten</th><th scope="col">Mindestlaufzeit</th><th scope="col">Kündigungsfrist</th><th scope="col">Gesamt bei 24 Monaten Nutzung</th></tr></thead><tbody>';
 	foreach ( $cards as $card ) {
 		$offer = $card['offer']; $view = $card['view'];
-		echo '<tr><th scope="row">' . esc_html( $view['phone'] ) . '</th><td>';
+		echo '<tr><th scope="row">' . esc_html( $view['phone'] ) . ( 'phone' === $view['kind'] ? '<br>' . esc_html( $view['tariff'] ) : '' ) . '</th><td>';
 		foreach ( trilacheck_tariffuxx_charges( $offer['recurring_product_charges'] ?? array() ) as $charge ) {
 			if ( ! is_numeric( $charge['value'] ?? null ) ) { continue; }
 			echo '<div>' . esc_html( trilacheck_tariffuxx_money( $charge['value'] ) . ' ' . trilacheck_tariffuxx_text( $charge['period_description'] ?? '' ) );

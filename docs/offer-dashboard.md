@@ -3,11 +3,14 @@
 ## Angebotsgruppe erstellen
 
 Nach Veröffentlichung der Theme-Dateien gibt es im WordPress-Admin das Menü
-**Tarifangebote**. Die erste Version verwaltet SIM-only-Tarife; bestehende
-Handy-Kalkulatoren und bisherige Shortcodes funktionieren weiter.
+**Tarifangebote**. Der Editor verwaltet SIM-only-Tarife und Handys mit Vertrag;
+bestehende Kalkulatoren und bisherige Shortcodes funktionieren weiter.
 
 1. **Tarifangebote → Erstellen** öffnen und einen internen Gruppentitel vergeben.
-2. Tarif/Anbieter suchen, z. B. `Unlimited Mobile`, `Happy SIM` oder eine Produkt-ID.
+2. **Angebotsart** wählen: SIM-only oder Handy mit Vertrag. Bei Handys zuerst
+   das Smartphone-Modell wählen, dann nach Angeboten suchen. Tarif/Anbieter
+   können zusätzlich eingegrenzt werden. Bei SIM-only z. B. `Unlimited Mobile`,
+   `Happy SIM` oder eine Produkt-ID suchen.
 3. Die gewünschten Angebote über **Auswählen** hinzufügen (maximal 12).
 4. Eine passende Sub-ID setzen, z. B. `trilacheck-unlimited-advanced`.
 5. Optional die dynamische Kostenübersicht aktivieren und die Gruppe veröffentlichen.
@@ -25,6 +28,29 @@ speichern. Der Shortcode bleibt derselbe, auch wenn sich Produkt-IDs ändern.
 Eine Gruppe kann in mehreren Beiträgen verwendet werden; Änderungen gelten
 dann überall. Neue Gruppen verändern bestehende Beiträge nicht automatisch.
 Pro Seite bleibt wie bisher ein Vergleich möglich.
+
+## Handys mit Vertrag
+
+Die Modellliste stammt aus dem vorhandenen TARIFFUXX-Gerätekatalog. Nach der
+Modellwahl zeigt die Suche verfügbare Tarif-/Gerätekombinationen. Die Karte zeigt
+Gerätebeschreibung (einschließlich Speicher/Farbe, soweit geliefert), Tarif,
+Grundgebühr, Gerätepreis und weitere Einmalkosten getrennt.
+
+Beim Auswählen wird die konkrete Kombination aus Tarif, Konfiguration und
+Hardware-IDs gespeichert. Zwei Gerätevarianten desselben Tarifs sind dadurch
+unterscheidbar. Der API-Link bleibt einschließlich `phi`, Partner-ID und Sub-ID
+erhalten. Wenn genau diese Kombination wegfällt, wird sie nicht durch einen
+anderen Speicher, eine andere Farbe oder einen anderen Tarif ersetzt.
+
+Für weitere Geräte kann das Modell im Suchfeld gewechselt werden, ohne die
+bereits gewählten Angebote zu löschen. Ein Wechsel der **Angebotsart** von SIM
+zu Handy oder zurück leert nach Bestätigung die Auswahl im Formular. Gespeichert
+wird erst über den WordPress-Speichern-/Veröffentlichen-Button.
+
+Die Seiten `/handy-mit-vertrag/` und `/mobilfunk/` verwenden ihre bisherigen
+Vergleiche. Eine Angebotsgruppe wird nur dort ausgegeben, wo ihr Gruppen-Shortcode
+eingefügt wird. DSL/Festnetz und Streaming sind in dieser Integration nicht
+freigeschaltet; dafür werden zunächst die passenden API-Verträge benötigt.
 
 Die Suche und Links laufen serverseitig über den vorhandenen API-Schlüssel.
 Nur Administratoren können Gruppen verwalten. Die Gruppe selbst ist keine
